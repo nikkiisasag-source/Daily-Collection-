@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily CollX</title>
+    <style>
+        :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --accent: #22c55e; --danger: #ef4444; }
+        body { font-family: sans-serif; background: var(--bg); color: var(--text); padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        
+        /* Form Styling */
+        .add-form { background: var(--card); padding: 20px; border-radius: 12px; width: 100%; max-width: 500px; margin-bottom: 30px; border: 1px solid #334155; }
+        .add-form h2 { margin-top: 0; font-size: 1.2rem; color: var(--accent); }
+        .input-row { display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; }
+        input { padding: 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: white; }
+        
+        /* Grid and Cards */
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px; width: 100%; max-width: 1000px; }
+        .card { background: var(--card); padding: 20px; border-radius: 12px; border: 1px solid #334155; position: relative; transition: transform 0.2s; }
+        .card h3 { margin: 0; color: var(--accent); }
+        .card p { margin: 5px 0; color: #94a3b8; font-size: 0.9rem; }
+        
+        .btn-launch { display: block; width: 100%; padding: 12px; background: var(--accent); color: #000; text-decoration: none; border-radius: 6px; font-weight: bold; margin-top: 15px; cursor: pointer; border: none; text-align: center; }
+        .btn-delete { position: absolute; top: 10px; right: 10px; background: transparent; border: none; color: #475569; cursor: pointer; font-size: 1.2rem; }
+        .btn-delete:hover { color: var(--danger); }
+        
+        .status { font-size: 0.75rem; margin-top: 10px; color: #64748b; font-family: monospace; }
+        .collected { border-color: var(--accent); opacity: 0.7; }
+    </style>
+</head>
+<body>
+
+    <h1>Casino Command Center</h1>
+
+    <div class="add-form">
+        <h2>Add New Casino</h2>
+        <div class="input-row">
+            <input type="text" id="newName" placeholder="Casino Name (e.g. Stake.us)">
+            <input type="text" id="newUrl" placeholder="URL (include https://)">
+            <input type="text" id="newReward" placeholder="Daily Reward (e.g. $1.00 SC)">
+        </div>
+        <button class="btn-launch" onclick="addCasino()" style="background: #3b82f6; color: white;">Add to Dashboard</button>
+    </div>
+
+    <div id="casinoGrid" class="grid"></div>
+
+    <script>
+        // Default Data to populate if LocalStorage is empty
+        const defaultCasinos = [
+            { id: 1, name: 'Stake.us', url: 'https://stake.us/?tab=daily-bonus', reward: '$1.00 SC', last: null },
+            { id: 2, name: 'Zula Casino', url: 'https://zulacasino.com', reward: '$1.00 SC', last: null },
+            { id: 3, name: 'Sportzino', url: 'https://sportzino.com', reward: '$1.00 SC', last: null },
+            { id: 4, name: 'Punt.com', url: 'https://punt.com', reward: '$2.40 SC', last: null },
+            { id: 5, name: 'WOW Vegas', url: 'https://wowvegas.com', reward: '$1.00 SC', last: null },
+            { id: 6, name: 'Crown Coins', url: 'https://crowncoinscasino.com', reward: '$0.50 SC', last: null },
+            { id: 7, name: 'Shuffle.us', url: 'https://shuffle.us', reward: '$1.00 SC', last: null },
+            { id: 8, name: 'DingDingDing', url: 'https://dingdingding.com', reward: '$0.75 SC', last: null },
+            { id: 9, name: 'Spree', url: 'https://spree.com', reward: '$0.40 SC', last: null },
+            { id: 10, name: 'Real Prize', url: 'https://realprize.com', reward: '$0.30 SC', last: null },
+            { id: 11, name: 'McLuck', url: 'https://mcluck.com', reward: '$0.20 SC', last: null },
+            { id: 12, name: 'Jackpota', url: 'https://jackpota.com', reward: '$0.20 SC', last: null },
+            { id: 13, name: 'MegaBonanza', url: 'https://megabonanza.com', reward: '$0.20 SC', last: null },
+            { id: 14, name: 'BankRolla', url: 'https://bankrolla.com', reward: '$0.10 SC', last: null },
+            { id: 15, name: 'Moonspin', url: 'https://moonspin.us', reward: '$0.20 SC', last: null },
+            { id: 16, name: 'Fortune Coins', url: 'https://fortunecoins.com', reward: '$0.50 SC', last: null },
+            { id: 17, name: 'Fortune Wheelz', url: 'https://fortunewheelz.com', reward: '$0.20 SC', last: null },
+            { id: 18, name: 'SpinQuest', url: 'https://spinquest.com', reward: '$1.00 SC', last: null },
+            { id: 19, name: 'Vegas Gem', url: 'https://vegasgem.com', reward: 'Varies (Chest)', last: null },
+            { id: 20, name: 'Chanced', url: 'https://chanced.com', reward: '$0.10 SC', last: null },
+            { id: 21, name: 'TaoFortune', url: 'https://taofortune.com', reward: 'Varies (Box)', last: null },
+            { id: 22, name: 'Funrize', url: 'https://funrize.com', reward: 'Varies (Wheel)', last: null },
+            { id: 23, name: 'NoLimitCoins', url: 'https://nolimitcoins.com', reward: 'Varies (Wheel)', last: null },
+            { id: 24, name: 'Sixty6', url: 'https://sixty6.com', reward: '$0.20 SC', last: null },
+            { id: 25, name: 'Baba Casino', url: 'https://babacasino.com', reward: '$1.00 SC', last: null }
+        ];
+
+        let casinos = JSON.parse(localStorage.getItem('myCasinos')) || defaultCasinos;
+
+        function render() {
+            const grid = document.getElementById('casinoGrid');
+            grid.innerHTML = '';
+            const today = new Date().toLocaleDateString();
+
+            casinos.forEach(c => {
+                const isCollected = c.last && c.last.includes(today);
+                const card = document.createElement('div');
+                card.className = `card ${isCollected ? 'collected' : ''}`;
+                card.innerHTML = `
+                    <button class="btn-delete" onclick="deleteCasino(${c.id})">✕</button>
+                    <h3>${c.name}</h3>
+                    <p>Reward: ${c.reward}</p>
+                    <button class="btn-launch" onclick="launch('${c.url}', ${c.id})">
+                        ${isCollected ? 'Collected Today' : 'Launch & Track'}
+                    </button>
+                    <div class="status">Last: ${c.last || 'Never'}</div>
+                `;
+                grid.appendChild(card);
+            });
+            localStorage.setItem('myCasinos', JSON.stringify(casinos));
+        }
+
+        function addCasino() {
+            const name = document.getElementById('newName').value;
+            const url = document.getElementById('newUrl').value;
+            const reward = document.getElementById('newReward').value;
+
+            if (name && url) {
+                const newCasino = {
+                    id: Date.now(),
+                    name: name,
+                    url: url.startsWith('http') ? url : `https://${url}`,
+                    reward: reward || 'Daily Bonus',
+                    last: null
+                };
+                casinos.push(newCasino);
+                render();
+                document.getElementById('newName').value = '';
+                document.getElementById('newUrl').value = '';
+                document.getElementById('newReward').value = '';
+            } else {
+                alert("Please enter at least a Name and URL.");
+            }
+        }
+
+        function launch(url, id) {
+            window.open(url, '_blank');
+            const index = casinos.findIndex(c => c.id === id);
+            casinos[index].last = new Date().toLocaleString();
+            render();
+        }
+
+        function deleteCasino(id) {
+            if (confirm("Delete this casino from your list?")) {
+                casinos = casinos.filter(c => c.id !== id);
+                render();
+            }
+        }
+
+        render();
+    </script>
+</body>
+</html>
